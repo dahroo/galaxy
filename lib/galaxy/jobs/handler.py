@@ -340,7 +340,12 @@ class JobHandlerQueue(BaseJobHandlerQueue):
                 job.set_state(model.Job.states.NEW)
             else:
                 self.queue.put((job.id, job.tool_id))
-        elif job.job_runner_name is not None and job.job_runner_external_id is not None and job.destination_id is None:
+        elif (
+            job.job_runner_name is not None
+            and "://" in job.job_runner_name
+            and job.job_runner_external_id is not None
+            and job.destination_id is None
+        ):
             # This is the first start after upgrading from URLs to destinations, convert the URL to a destination and persist
             job_wrapper = self.job_wrapper(job)
             job_destination = self.dispatcher.url_to_destination(job.job_runner_name)
@@ -371,18 +376,20 @@ class JobHandlerQueue(BaseJobHandlerQueue):
         # what's in the job config
         job_destination = JobDestination(runner=job.job_runner_name, from_job=job)
         # Destinations in the job config get their resubmit rules, env and tags
-        # from the config; others keep the resubmit rules stored with the job
-        try:
-            config_job_destination = self.app.job_config.get_destination(job.destination_id)
-            job_destination.resubmit = config_job_destination.resubmit
-            job_destination.env = config_job_destination.env
-            job_destination.tags = config_job_destination.tags
-        except KeyError:
-            log.debug(
-                "(%s) Recovered destination id (%s) does not exist in job config (but this may be normal in the case of a dynamically generated destination)",
-                job.id,
-                job.destination_id,
-            )
+        # from the config, while stored resubmit rules take precedence
+        if job.destination_id is not None:
+            try:
+                config_job_destination = self.app.job_config.get_destination(job.destination_id)
+                if not job_destination.resubmit:
+                    job_destination.resubmit = config_job_destination.resubmit
+                job_destination.env = config_job_destination.env
+                job_destination.tags = config_job_destination.tags
+            except KeyError:
+                log.debug(
+                    "(%s) Recovered destination id (%s) does not exist in job config (but this may be normal in the case of a dynamically generated destination)",
+                    job.id,
+                    job.destination_id,
+                )
         job_wrapper.job_runner_mapper.cached_job_destination = job_destination
         return job_wrapper
 

@@ -12,7 +12,10 @@ from pykwalify.core import Core
 from galaxy.config import GALAXY_SCHEMAS_PATH
 from galaxy.job_metrics import JobMetrics
 from galaxy.jobs import JobConfiguration
-from galaxy.jobs.job_destination import JobDestination
+from galaxy.jobs.job_destination import (
+    JobDestination,
+    PERSISTED_RESUBMIT_KEY,
+)
 from galaxy.util import galaxy_directory
 from galaxy.util.path import StrPath
 from galaxy.util.resources import (
@@ -215,6 +218,32 @@ class TestSimpleJobConfXmlParser(BaseJobConfXmlParserTestCase):
         )
 
         assert self.job_config.destination_params_to_persist(destination) == {"a": "1"}
+
+    def test_resubmit_rules_of_dynamic_destination_with_configured_id_are_persisted(self):
+        destination = JobDestination(
+            id="local",
+            runner="local",
+            params={"a": "1"},
+            resubmit=[{"condition": "any_failure"}],
+            dynamic=True,
+        )
+
+        assert self.job_config.destination_params_to_persist(destination) == {
+            "a": "1",
+            PERSISTED_RESUBMIT_KEY: [{"condition": "any_failure"}],
+        }
+
+    def test_resubmit_rules_of_destination_without_id_are_persisted(self):
+        destination = JobDestination(
+            runner="local",
+            params={"a": "1"},
+            resubmit=[{"condition": "any_failure"}],
+        )
+
+        assert self.job_config.destination_params_to_persist(destination) == {
+            "a": "1",
+            PERSISTED_RESUBMIT_KEY: [{"condition": "any_failure"}],
+        }
 
     def test_default_limits(self):
         limits = self.job_config.limits

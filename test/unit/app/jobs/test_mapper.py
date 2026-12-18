@@ -10,6 +10,7 @@ from galaxy.jobs.mapper import (
     ERROR_MESSAGE_NO_RULE_FUNCTION,
     ERROR_MESSAGE_RULE_FUNCTION_NOT_FOUND,
     JobRunnerMapper,
+    STOCK_RULES,
 )
 from galaxy.util import bunch
 from . import (
@@ -130,6 +131,20 @@ def test_dynamic_mapping_externally_set_job_destination():
     assert mapper.cached_job_destination is not None
     assert mapper.cached_job_destination != manually_set_destination
     assert mapper.job_config.rule_response == "local_runner"
+
+
+def test_dynamic_mapping_marks_generated_destination_as_dynamic(monkeypatch):
+    generated = JobDestination(id="slurm", runner="slurm", resubmit=[{"condition": "any_failure"}])
+    monkeypatch.setitem(STOCK_RULES, "test_generated_dest", lambda: generated)
+    mapper = __mapper(__dynamic_destination(dict(type="test_generated_dest")))
+    mapped = mapper.get_job_destination({})
+    assert mapped is generated
+    assert mapped.dynamic is True
+
+    # A rule returning an id resolves from job_config without marking dynamic=True.
+    static_mapper = __mapper(__dynamic_destination(dict(function="upload")))
+    static_mapped = static_mapper.get_job_destination({})
+    assert static_mapped.dynamic is False
 
 
 def __assert_mapper_errors_with_message(mapper, message):

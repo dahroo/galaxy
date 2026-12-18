@@ -863,11 +863,14 @@ class JobConfiguration(ConfiguresHandlers):
         """Return the params to store on a job sent to ``job_destination``.
 
         When a job is recovered, the resubmit rules of its destination are read back from
-        this config. A destination missing from it, such as one made by a dynamic rule, has
-        its resubmit rules stored with the params instead. Destinations without an id are
-        left out: their jobs are recovered without reading the stored params back.
+        this config. A destination built by a dynamic rule or missing from this config has
+        its resubmit rules stored with the params instead.
         """
-        if job_destination.resubmit and job_destination.id is not None and job_destination.id not in self.destinations:
+        if job_destination.resubmit and (
+            getattr(job_destination, "dynamic", False) is True
+            or job_destination.id is None
+            or job_destination.id not in self.destinations
+        ):
             return {**job_destination.params, PERSISTED_RESUBMIT_KEY: job_destination.resubmit}
         return job_destination.params
 

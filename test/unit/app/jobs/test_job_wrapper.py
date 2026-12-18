@@ -17,8 +17,14 @@ from galaxy.jobs import (
     ResubmitConfigDict,
     TaskWrapper,
 )
-from galaxy.jobs.handler import BaseJobHandlerQueue
-from galaxy.jobs.job_destination import PERSISTED_RESUBMIT_KEY
+from galaxy.jobs.handler import (
+    BaseJobHandlerQueue,
+    JobHandlerQueue,
+)
+from galaxy.jobs.job_destination import (
+    JobDestination,
+    PERSISTED_RESUBMIT_KEY,
+)
 from galaxy.jobs.runners import JobState
 from galaxy.jobs.runners.state_handlers.resubmit import failure
 from galaxy.model import (
@@ -34,6 +40,8 @@ from galaxy.util.unittest import TestCase
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import scoped_session
+
+    from galaxy.jobs.handler import DefaultJobDispatcher
 
 TEST_TOOL_ID = "cufftest"
 TEST_VERSION_COMMAND = "bwa --version"
@@ -121,6 +129,67 @@ class TestJobWrapper(AbstractTestCases.BaseWrapperTestCase):
         assert self.job.job_runner_name == "pulsar_mq"
         assert self.job.destination_params == {PERSISTED_RESUBMIT_KEY: resubmit}
 
+    def _make_handler_queue(self, configured_resubmit):
+        self.app.job_config = JobConfiguration.__new__(JobConfiguration)
+        static_dest = JobDestination(
+            id="slurm",
+            runner="slurm",
+            resubmit=configured_resubmit,
+            env=[{"name": "STATIC_ENV", "value": "1"}],
+            tags=["static_tag"],
+        )
+        self.app.job_config.destinations = {"slurm": [static_dest]}
+        self.app.job_config.default_destination_id = "slurm"
+        self.app.job_config.dynamic_params = None
+        handler_queue = JobHandlerQueue.__new__(JobHandlerQueue)
+        handler_queue.app = self.app
+        mock_dispatcher = MagicMock()
+        handler_queue.dispatcher = cast("DefaultJobDispatcher", mock_dispatcher)
+        handler_queue.sa_session = self.app.model.session
+        handler_queue.track_jobs_in_database = True
+        return handler_queue, mock_dispatcher
+
+    def test_recover_generated_destination_with_configured_id_prefers_stored_resubmit(self):
+        dynamic_resubmit: list[ResubmitConfigDict] = [{"condition": "memory_limit_reached", "environment": "tpv_big"}]
+        static_resubmit: list[ResubmitConfigDict] = [{"condition": "any_failure", "environment": "fallback"}]
+        handler_queue, mock_dispatcher = self._make_handler_queue(static_resubmit)
+
+        generated = JobDestination(id="slurm", runner="slurm", resubmit=dynamic_resubmit, dynamic=True)
+        self.job.destination_id = "slurm"
+        self.job.destination_params = self.app.job_config.destination_params_to_persist(generated)
+        self.job.job_runner_name = "slurm"
+        self.job.job_runner_external_id = "12345"
+
+        handler_queue._check_job_at_startup(self.job)
+
+        recovered_wrapper = mock_dispatcher.recover.call_args[0][1]
+        assert recovered_wrapper.job_destination.resubmit == dynamic_resubmit
+        # Re-persisting during a self-resubmit retains stored dynamic rules instead of reverting to static config.
+        assert self.app.job_config.destination_params_to_persist(recovered_wrapper.job_destination) == {
+            PERSISTED_RESUBMIT_KEY: dynamic_resubmit
+        }
+
+    def test_recover_generated_destination_without_id(self):
+        dynamic_resubmit: list[ResubmitConfigDict] = [{"condition": "any_failure", "environment": "fallback"}]
+        static_resubmit: list[ResubmitConfigDict] = [{"condition": "walltime_reached", "environment": "other"}]
+        handler_queue, mock_dispatcher = self._make_handler_queue(static_resubmit)
+
+        generated = JobDestination(
+            runner="condor", params={"request_memory": "4G"}, resubmit=dynamic_resubmit, dynamic=True
+        )
+        self.job.destination_id = None
+        self.job.destination_params = self.app.job_config.destination_params_to_persist(generated)
+        self.job.job_runner_name = "condor"
+        self.job.job_runner_external_id = "67890"
+
+        handler_queue._check_job_at_startup(self.job)
+
+        mock_dispatcher.url_to_destination.assert_not_called()
+        recovered_wrapper = mock_dispatcher.recover.call_args[0][1]
+        assert recovered_wrapper.job_destination.id is None
+        assert recovered_wrapper.job_destination.resubmit == dynamic_resubmit
+        assert recovered_wrapper.job_destination.params == {"request_memory": "4G"}
+
 
 class TestTaskWrapper(AbstractTestCases.BaseWrapperTestCase):
     def setUp(self):
@@ -196,6 +265,9 @@ class MockToolbox:
     def tool_for_job(self, job, exact, check_access=True, user=None):
         tool = self.get(job.tool_id)
         return tool
+
+    def has_tool(self, *args, **kwargs):
+        return True
 
 
 class MockObjectStore:

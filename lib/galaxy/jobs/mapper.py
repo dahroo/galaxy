@@ -244,10 +244,13 @@ class JobRunnerMapper:
                 log.warning(
                     f"Ignored user-specified invalid resource parameter request because it failed with {str(e)}"
                 )
-        if not isinstance(job_destination, JobDestination):
+        if isinstance(job_destination, JobDestination):
+            job_destination.dynamic = True
+        else:
             job_destination_rep = str(job_destination)  # Should be either id or url
             if "://" in job_destination_rep:
                 job_destination = self.__convert_url_to_destination(job_destination_rep)
+                job_destination.dynamic = True
             else:
                 job_destination = self.job_config.get_destination(job_destination_rep)
         return job_destination

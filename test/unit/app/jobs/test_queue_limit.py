@@ -221,3 +221,18 @@ def test_queued_job_stores_resubmit_rules_of_unconfigured_destination():
     recovered = JobDestination(runner=job.job_runner_name, from_job=job)
     assert recovered.resubmit == resubmit
     assert recovered.params == {"request_memory": "8G"}
+
+
+def test_queued_job_stores_and_restores_resubmit_rules_without_destination_id():
+    app = create_mock_app()
+    job_wrapper = create_job_wrapper(app, user_id=1)
+    job = job_wrapper.get_job()
+    resubmit: list[ResubmitConfigDict] = [{"condition": "any_failure", "environment": "one"}]
+    destination = JobDestination(runner="condor", params={"request_memory": "8G"}, resubmit=resubmit)
+
+    assert job_wrapper.queue_with_limit(job, destination) is True
+
+    recovered = JobDestination(runner=job.job_runner_name, from_job=job)
+    assert recovered.id is None
+    assert recovered.resubmit == resubmit
+    assert recovered.params == {"request_memory": "8G"}
