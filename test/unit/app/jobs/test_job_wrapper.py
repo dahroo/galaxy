@@ -1,9 +1,14 @@
 import abc
+import errno
 import os
 from contextlib import contextmanager
 from typing import (
     cast,
     TYPE_CHECKING,
+)
+from unittest.mock import (
+    MagicMock,
+    patch,
 )
 
 from galaxy.app_unittest_utils.tools_support import (
@@ -14,6 +19,11 @@ from galaxy.jobs import (
     JobWrapper,
     TaskWrapper,
 )
+from galaxy.jobs.handler import (
+    DefaultJobDispatcher,
+    JobHandlerStopQueue,
+)
+from galaxy.jobs.runners.condor import CondorJobRunner
 from galaxy.model import (
     Base,
     Job,
@@ -94,6 +104,44 @@ class AbstractTestCases:
 class TestJobWrapper(AbstractTestCases.BaseWrapperTestCase):
     def _wrapper(self):
         return JobWrapper(self.job, self.queue)  # type: ignore[arg-type]
+
+    def test_stop_job_without_existing_working_directory(self):
+        def raise_missing_mount(*args, **kwargs):
+            raise FileNotFoundError(errno.ENOENT, "No such file or directory", "/data/jwd05e/main")
+
+        self.app.object_store.create = raise_missing_mount  # type: ignore[method-assign]
+        self.job.state = Job.states.DELETING
+        self.job.job_runner_name = "condor"
+        self.job.job_runner_external_id = None
+
+        stop_queue = JobHandlerStopQueue.__new__(JobHandlerStopQueue)
+        stop_queue.app = self.app
+        stop_queue.sa_session = self.app.model.session
+        mock_dispatcher = MagicMock()
+        stop_queue.dispatcher = cast(DefaultJobDispatcher, mock_dispatcher)
+
+        with patch.object(self.job, "touch_dependent_update_times"):
+            stop_queue._check_jobs([(self.job, None)])
+
+        assert self.job.state == Job.states.DELETED
+        mock_dispatcher.stop.assert_called_once()
+        stopped_job, stopped_wrapper = mock_dispatcher.stop.call_args[0]
+        assert stopped_job is self.job
+        assert isinstance(stopped_wrapper, JobWrapper)
+
+    def test_condor_stop_job_skips_condor_rm_without_external_id(self):
+        self.job.job_runner_external_id = None
+        wrapper = JobWrapper(self.job, self.queue, use_persisted_destination=True, create_working_directory=False)  # type: ignore[arg-type]
+        runner = CondorJobRunner.__new__(CondorJobRunner)
+
+        with patch("galaxy.jobs.runners.condor.condor_stop") as mock_condor_stop:
+            runner.stop_job(wrapper)
+            mock_condor_stop.assert_not_called()
+
+            self.job.job_runner_external_id = "123.0"
+            mock_condor_stop.return_value = None
+            runner.stop_job(wrapper)
+            mock_condor_stop.assert_called_once_with("123.0")
 
 
 class TestTaskWrapper(AbstractTestCases.BaseWrapperTestCase):

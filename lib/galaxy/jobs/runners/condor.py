@@ -251,13 +251,16 @@ class CondorJobRunner(AsynchronousJobRunner):
                     self._kill_container(job_wrapper)
                 except Exception as e:
                     log.warning(f"stop_job(): {job.id}: trying to kill container failed. ({e})")
-                    failure_message = condor_stop(external_id)
-                    if failure_message:
-                        log.debug(f"({external_id}). Failed to stop condor {failure_message}")
+                    self._stop_external_job(external_id)
         else:
-            failure_message = condor_stop(external_id)
-            if failure_message:
-                log.debug(f"({external_id}). Failed to stop condor {failure_message}")
+            self._stop_external_job(external_id)
+
+    @staticmethod
+    def _stop_external_job(external_id):
+        if external_id is None:
+            return
+        if failure_message := condor_stop(external_id):
+            log.debug(f"({external_id}). Failed to stop condor {failure_message}")
 
     def recover(self, job, job_wrapper):
         """Recovers jobs stuck in the queued/running state when Galaxy started"""

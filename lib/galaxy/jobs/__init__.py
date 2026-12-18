@@ -1035,6 +1035,7 @@ class MinimalJobWrapper(HasResourceParameters):
         app: MinimalManagerApp,
         use_persisted_destination: bool = False,
         tool: Optional["Tool"] = None,
+        create_working_directory: bool = True,
     ):
         self.job_id = job.id
         self.session_id = job.session_id
@@ -1054,7 +1055,7 @@ class MinimalJobWrapper(HasResourceParameters):
         # If the job has an object_store_id ensure working directory is setup, otherwise
         # wait for that to be assigned before configuring it. Either way the working
         # directory does not to be configured on this object before prepare() is called.
-        if job.object_store_id:
+        if job.object_store_id and create_working_directory:
             self._setup_working_directory(job=job)
         # the path rewriter needs destination params, so it cannot be set up until after the destination has been
         # resolved
@@ -2931,13 +2932,20 @@ class MinimalJobWrapper(HasResourceParameters):
 
 
 class JobWrapper(MinimalJobWrapper):
-    def __init__(self, job, queue: "BaseJobHandlerQueue", use_persisted_destination=False):
+    def __init__(
+        self,
+        job,
+        queue: "BaseJobHandlerQueue",
+        use_persisted_destination=False,
+        create_working_directory: bool = True,
+    ):
         app = queue.app
         super().__init__(
             job,
             app=app,
             use_persisted_destination=use_persisted_destination,
             tool=app.toolbox.tool_for_job(job, exact=True, check_access=False),
+            create_working_directory=create_working_directory,
         )
         self.queue = queue
         self.job_runner_mapper = JobRunnerMapper(self, queue.dispatcher.url_to_destination, self.app.job_config)

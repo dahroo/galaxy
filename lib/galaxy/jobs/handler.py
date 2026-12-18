@@ -1176,8 +1176,13 @@ class JobHandlerStopQueue(BaseJobHandlerQueue):
             elif job.state == job.states.STOPPING:
                 self.__stop(job)
             if job.job_runner_name is not None:
-                # tell the dispatcher to stop the job
-                job_wrapper = JobWrapper(job, self, use_persisted_destination=True)
+                # tell the dispatcher to stop the job without creating a missing working directory
+                job_wrapper = JobWrapper(
+                    job,
+                    self,
+                    use_persisted_destination=True,
+                    create_working_directory=False,
+                )
                 self.dispatcher.stop(job, job_wrapper)
 
 
