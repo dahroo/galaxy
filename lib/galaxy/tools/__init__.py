@@ -4086,6 +4086,12 @@ class MergeCollectionTool(DatabaseOperationTool):
         for incoming_repeat in incoming["inputs"]:
             input_lists.append(incoming_repeat["input"])
 
+        collection_types = {input_list.collection.collection_type for input_list in input_lists}
+        if len(collection_types) > 1:
+            raise exceptions.MessageException(
+                f"Cannot merge collections with different collection types: {', '.join(sorted(collection_types))}"
+            )
+
         all_column_definitions = [input_list.collection.column_definitions for input_list in input_lists]
         column_definitions = (
             all_column_definitions[0]
