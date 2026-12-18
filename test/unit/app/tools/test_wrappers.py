@@ -7,7 +7,10 @@ from dataclasses import (
 )
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import Mock
+from unittest.mock import (
+    Mock,
+    patch,
+)
 
 import pytest
 
@@ -655,6 +658,30 @@ def _setup_blast_tool(tool, multiple=False):
     </param>""")
     parameter = SelectToolParameter(tool, xml)
     return parameter
+
+
+@with_mock_tool
+def test_wrapper_repr(tool: "MockTool") -> None:
+    raw_wrapper = RawObjectWrapper({"k": 1})
+    assert repr(raw_wrapper) == "<galaxy.tools.wrappers.RawObjectWrapper obj={'k': 1}>"
+
+    input_param = TextToolParameter(tool, XML('<param name="p" type="text" />'))
+    assert (
+        repr(InputValueWrapper(input_param, "hello", {})) == "<galaxy.tools.wrappers.InputValueWrapper value='hello'>"
+    )
+    assert repr(InputValueWrapper(input_param, "", {})) == "<galaxy.tools.wrappers.InputValueWrapper value=''>"
+
+    select_wrapper = selectwrapper(tool, "opt1")
+    assert repr(select_wrapper) == "<galaxy.tools.wrappers.SelectToolParameterWrapper value='opt1'>"
+
+    dataset = cast(DatasetInstance, MockDataset())
+    ds_wrapper = DatasetFilenameWrapper(dataset)
+    assert repr(ds_wrapper) == f"<galaxy.tools.wrappers.DatasetFilenameWrapper fn={MOCK_DATASET_PATH!r}>"
+
+    broken_dataset = MockDataset()
+    with patch.object(broken_dataset, "get_file_name", side_effect=RuntimeError("missing")):
+        broken_wrapper = DatasetFilenameWrapper(cast(DatasetInstance, broken_dataset))
+        assert repr(broken_wrapper) == "<galaxy.tools.wrappers.DatasetFilenameWrapper fn=None>"
 
 
 MOCK_DATASET_PATH = "/galaxy/database/files/001/dataset_123.dat"

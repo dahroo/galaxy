@@ -121,6 +121,9 @@ class RawObjectWrapper(ToolParameterValueWrapper):
             # Most likely None, which lacks __module__.
             return str(self.obj)
 
+    def __repr__(self) -> str:
+        return f"<{type(self).__module__}.{type(self).__qualname__} obj={self.obj!r}>"
+
     def __getattr__(self, key: Any) -> Any:
         return getattr(self.obj, key)
 
@@ -178,6 +181,9 @@ class InputValueWrapper(ToolParameterValueWrapper):
             return ",".join(to_param_dict_string)
         else:
             return to_param_dict_string
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__module__}.{type(self).__qualname__} value={self.value!r}>"
 
     def __iter__(self) -> Iterable[str]:
         to_param_dict_string = self.input.to_param_dict_string(self.value, self._other_values)
@@ -293,6 +299,9 @@ class SelectToolParameterWrapper(ToolParameterValueWrapper):
         # Assuming value is never a path - otherwise would need to pass
         # along following argument value_map=self._path_rewriter.
         return str(self.input.to_param_dict_string(self.value, other_values=self._other_values))
+
+    def __repr__(self) -> str:
+        return f"<{type(self).__module__}.{type(self).__qualname__} value={self.value!r}>"
 
     def __add__(self, x: Any) -> str:
         return f"{self}{x}"
@@ -562,6 +571,13 @@ class DatasetFilenameWrapper(ToolParameterValueWrapper):
 
     def __str__(self) -> str:
         return self._path_or_uri()
+
+    def __repr__(self) -> str:
+        try:
+            fn: str | None = self._path_or_uri()
+        except Exception:
+            fn = None
+        return f"<{type(self).__module__}.{type(self).__qualname__} fn={fn!r}>"
 
     def _path_or_uri(self) -> str:
         if self.is_deferred:
