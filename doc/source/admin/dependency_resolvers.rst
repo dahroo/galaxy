@@ -179,6 +179,7 @@ Conda Dependency Resolver
       auto_init: <true|false>
       copy_dependencies: <true|false>
       read_only: <true|false>
+      platform: <conda subdir>
 
 The ``conda`` dependency resolver is used to find (and optionally install-on-demand) dependencies using the `Conda
 Package Manager <https://conda.io/>`__.  For a very detailed discussion of Conda dependency resolution, check out the
@@ -226,6 +227,11 @@ copy_dependencies
 
 read_only
     If ``true``, Galaxy will not attempt to install or uninstall requirement sets into this environment.
+
+platform
+    Target Conda subdir platform (e.g., ``osx-64``, ``linux-64``) passed as ``--platform=<platform>`` when
+    creating new Conda environments (default: the value of the global ``conda_platform`` option or ``null`` to use
+    Conda's native platform).
 
 The conda resolver will search for Conda environments named::
 

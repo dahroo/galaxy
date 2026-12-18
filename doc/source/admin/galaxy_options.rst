@@ -637,6 +637,18 @@
 :Type: bool
 
 
+~~~~~~~~~~~~~~~~~~
+``conda_platform``
+~~~~~~~~~~~~~~~~~~
+
+:Description:
+    Target Conda platform subdir (e.g., ``osx-64``, ``linux-64``) to
+    pass via ``--platform`` when creating Conda tool dependency
+    environments.
+:Default: ``None``
+:Type: str
+
+
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ``local_conda_mapping_file``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

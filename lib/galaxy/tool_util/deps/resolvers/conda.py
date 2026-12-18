@@ -79,6 +79,7 @@ class CondaDependencyResolver(
         "auto_install",
         "auto_init",
         "use_local",
+        "platform",
     ]
     resolver_type = "conda"
     config_options = {
@@ -90,6 +91,7 @@ class CondaDependencyResolver(
         "auto_init": True,
         "copy_dependencies": False,
         "use_local": False,
+        "platform": None,
     }
     _specification_pattern = re.compile(r"https\:\/\/anaconda.org\/\w+\/\w+")
 
@@ -120,6 +122,7 @@ class CondaDependencyResolver(
         conda_exec = get_option("exec")
         debug = _string_as_bool(get_option("debug"))
         ensure_channels = get_option("ensure_channels")
+        platform = get_option("platform")
         use_path_exec = get_option("use_path_exec")
         if use_path_exec is None:
             use_path_exec = USE_PATH_EXEC_DEFAULT
@@ -137,9 +140,11 @@ class CondaDependencyResolver(
             use_path_exec=use_path_exec,
             copy_dependencies=copy_dependencies,
             use_local=use_local,
+            platform=platform,
         )
         self.use_local = use_local
         self.ensure_channels = ensure_channels
+        self.platform = platform
 
         # Conda operations options (these define how resolution will occur)
         auto_install = _string_as_bool(get_option("auto_install"))

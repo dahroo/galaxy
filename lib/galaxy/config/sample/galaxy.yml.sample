@@ -699,6 +699,11 @@ galaxy:
   # and extra time spent copying packages.
   #conda_copy_dependencies: false
 
+  # Target Conda platform subdir (e.g., ``osx-64``, ``linux-64``) to
+  # pass via ``--platform`` when creating Conda tool dependency
+  # environments.
+  #conda_platform: null
+
   # Path to a file that provides a mapping from abstract packages to
   # concrete conda packages. See `config/local_conda_mapping.yml.sample`
   # for examples.

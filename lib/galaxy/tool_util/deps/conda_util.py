@@ -95,6 +95,7 @@ class CondaContext(installable.InstallableContext):
         use_path_exec: bool = USE_PATH_EXEC_DEFAULT,
         copy_dependencies: bool = False,
         use_local: bool = USE_LOCAL_DEFAULT,
+        platform: str | None = None,
     ) -> None:
         self.condarc_override = condarc_override
         if not conda_exec and use_path_exec:
@@ -104,6 +105,7 @@ class CondaContext(installable.InstallableContext):
         self.debug = debug
         self.shell_exec = shell_exec or commands.shell
         self.copy_dependencies = copy_dependencies
+        self.platform = platform
         # ``conda info`` is a subprocess spawning the conda binary (~1-2s).
         # It is queried several times over a context's life (availability
         # probe, conda version, conda-build availability), so cache the
@@ -297,6 +299,8 @@ class CondaContext(installable.InstallableContext):
                     continue
             if allow_local and self.use_local:
                 create_args.append("--use-local")
+            if self.platform is not None:
+                create_args.append(f"--platform={self.platform}")
             create_args.extend(self._solver_args)
             create_args.extend(self._override_channels_args)
             create_args.extend(args)

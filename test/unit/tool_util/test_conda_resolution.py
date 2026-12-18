@@ -2,6 +2,7 @@ import os.path
 import tempfile
 
 import pytest
+from packaging.version import Version
 
 from galaxy.tool_util.deps import DependencyManager
 from galaxy.tool_util.deps.conda_util import (
@@ -167,3 +168,39 @@ def test_best_search_result(tmp_path) -> None:
     assert hit is not None
     assert hit["name"] == "samtools"
     assert exact is False
+
+
+def test_conda_context_exec_create_platform(tmp_path) -> None:
+    recorded_cmds: list[list[str]] = []
+
+    def fake_shell(cmd: list[str], **kwds: object) -> int:
+        recorded_cmds.append(cmd)
+        return 0
+
+    cc = CondaContext(
+        conda_prefix=os.path.join(tmp_path, "_conda"),
+        conda_exec="/usr/bin/conda",
+        shell_exec=fake_shell,
+        use_path_exec=False,
+        platform="osx-64",
+    )
+    cc._conda_version = Version("24.1.0")
+    cc._libmamba_solver_available = False
+
+    assert cc.exec_create(["--name", "__seqtk@_uv_", "seqtk"]) == 0
+    assert len(recorded_cmds) == 1
+    assert "--platform=osx-64" in recorded_cmds[0]
+
+    recorded_cmds.clear()
+    cc_default = CondaContext(
+        conda_prefix=os.path.join(tmp_path, "_conda"),
+        conda_exec="/usr/bin/conda",
+        shell_exec=fake_shell,
+        use_path_exec=False,
+    )
+    cc_default._conda_version = Version("24.1.0")
+    cc_default._libmamba_solver_available = False
+
+    assert cc_default.exec_create(["--name", "__seqtk@_uv_", "seqtk"]) == 0
+    assert len(recorded_cmds) == 1
+    assert not any(arg.startswith("--platform") for arg in recorded_cmds[0])

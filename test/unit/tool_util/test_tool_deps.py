@@ -797,6 +797,14 @@ def test_dependency_manager_config_options_global():
     dm = __dependency_manager_for_config(app_config.copy())
     conda_opts = _first_conda_resolver_options(dm)
     assert conda_opts["use_local"] is True
+    assert conda_opts["platform"] is None
+
+    app_config["conda_platform"] = "osx-64"
+    dm = __dependency_manager_for_config(app_config.copy())
+    conda_opts = _first_conda_resolver_options(dm)
+    assert conda_opts["platform"] == "osx-64"
+    conda_resolver = next(r for r in dm.dependency_resolvers if r.resolver_type == "conda")
+    assert conda_resolver.conda_context.platform == "osx-64"
 
 
 def test_dependency_manager_config_options_embedded_config():
@@ -827,6 +835,16 @@ def test_dependency_manager_config_options_embedded_config():
     dm = __dependency_manager_for_config(app_config.copy())
     conda_opts = _first_conda_resolver_options(dm)
     assert conda_opts["use_local"] is True
+
+
+def test_conda_platform_explicit_resolver_option():
+    with __dependency_manager("""<dependency_resolvers>
+  <conda auto_init="false" platform="osx-arm64" />
+</dependency_resolvers>""") as dm:
+        conda_opts = _first_conda_resolver_options(dm)
+        assert conda_opts["platform"] == "osx-arm64"
+        conda_resolver = next(r for r in dm.dependency_resolvers if r.resolver_type == "conda")
+        assert conda_resolver.conda_context.platform == "osx-arm64"
 
 
 def test_dependency_manager_config_options_resolution_config():

@@ -52,6 +52,7 @@ class GalaxyAppConfigurationAttributes:
     conda_auto_install: bool
     conda_auto_init: bool
     conda_copy_dependencies: bool
+    conda_platform: str | None
     local_conda_mapping_file: str
     modules_mapping_files: str
     use_cached_dependency_manager: bool
