@@ -295,9 +295,13 @@ class DefaultToolAction(ToolAction):
                     # we only require the child_collection
                     child_collection = True
                     collection = value.child_collection
-                else:
+                elif hasattr(value, "collection"):
                     # else the tool takes the collection as input so we need everything
                     collection = value.collection
+                else:
+                    raise RequestParameterInvalidException(
+                        f"Expected a dataset collection for parameter '{input.name}', got {type(value).__name__}."
+                    )
 
                 assert collection
                 action_tuples = collection.dataset_action_tuples

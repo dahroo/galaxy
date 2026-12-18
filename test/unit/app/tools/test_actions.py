@@ -1,12 +1,16 @@
 import string
 from typing import (
+    Any,
     cast,
     Optional,
 )
 
 from galaxy import model
 from galaxy.app_unittest_utils import tools_support
-from galaxy.exceptions import UserActivationRequiredException
+from galaxy.exceptions import (
+    RequestParameterInvalidException,
+    UserActivationRequiredException,
+)
 from galaxy.objectstore import BaseObjectStore
 from galaxy.tool_util.parser.output_objects import ToolOutput
 from galaxy.tool_util.parser.xml import parse_change_format
@@ -132,6 +136,28 @@ class TestDefaultToolAction(TestCase, tools_support.UsesTools):
         )
         # Again this is a stupid way to ensure data parameters are wrapped.
         assert output["out1"].name == f"Output ({hda1.dataset.get_file_name()})"
+
+    def test_data_collection_param_rejects_dataset_input(self):
+        hda = self.__add_dataset()
+        tool_xml = """<tool id="test_col_tool" name="Test Collection Tool">
+                <command>echo "$col_input" &gt; $out1</command>
+                <inputs>
+                    <param type="data_collection" name="col_input" />
+                </inputs>
+                <outputs>
+                    <data name="out1" format="data" />
+                </outputs>
+            </tool>"""
+        self._init_tool(tool_xml)
+        with self.assertRaises(RequestParameterInvalidException) as ctx:
+            self.action._collect_input_datasets(
+                self.tool,
+                {"col_input": hda},
+                cast(Any, self.trans),
+                self.history,
+            )
+        assert "col_input" in str(ctx.value)
+        assert "HistoryDatasetAssociation" in str(ctx.value)
 
     def test_inactive_user_job_create_failure(self):
         self.trans.user_is_active = False
