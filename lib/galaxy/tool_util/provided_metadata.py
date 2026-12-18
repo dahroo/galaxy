@@ -29,7 +29,7 @@ def parse_tool_provided_metadata(meta_file, provided_metadata_style=None, job_wr
 
 def _guess_tool_provided_metadata_style(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             metadata = json.load(f)
         metadata_type = metadata.get("type", None)
         return "legacy" if metadata_type in ["dataset", "new_primary_dataset"] else "default"
@@ -100,7 +100,7 @@ class LegacyToolProvidedMetadata(BaseToolProvidedMetadata):
         self.meta_file = meta_file
         self.tool_provided_job_metadata = []
 
-        with open(meta_file) as f:
+        with open(meta_file, encoding="utf-8") as f:
             for line in f:
                 try:
                     line_as_dict = stringify_dictionary_keys(json.loads(line))
@@ -167,7 +167,7 @@ class LegacyToolProvidedMetadata(BaseToolProvidedMetadata):
         return []
 
     def rewrite(self):
-        with open(self.meta_file, "w") as job_metadata_fh:
+        with open(self.meta_file, "w", encoding="utf-8") as job_metadata_fh:
             for meta in self.tool_provided_job_metadata:
                 job_metadata_fh.write(f"{json.dumps(meta)}\n")
 
@@ -180,7 +180,7 @@ class LegacyToolProvidedMetadata(BaseToolProvidedMetadata):
 class ToolProvidedMetadata(BaseToolProvidedMetadata):
     def __init__(self, meta_file):
         self.meta_file = meta_file
-        with open(meta_file) as f:
+        with open(meta_file, encoding="utf-8") as f:
             self.tool_provided_job_metadata = json.load(f)
 
     def get_dataset_meta(self, output_name, dataset_id, dataset_uuid):
@@ -230,5 +230,5 @@ class ToolProvidedMetadata(BaseToolProvidedMetadata):
         return self.tool_provided_job_metadata.get("__unnamed_outputs", [])
 
     def rewrite(self):
-        with open(self.meta_file, "w") as job_metadata_fh:
+        with open(self.meta_file, "w", encoding="utf-8") as job_metadata_fh:
             json.dump(self.tool_provided_job_metadata, job_metadata_fh)
